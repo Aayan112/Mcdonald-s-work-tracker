@@ -326,7 +326,7 @@ function render(){renderCl();$('bkd').textContent=S.bk?'Last backup: '+fd(S.bk):
  if(curCs&&!G[curCs])curCs=null;
  if(curCs){const p=per(curCs),a=G[curCs];$('dvt').textContent=`${md(curCs)} – ${+p.end.slice(8)}, ${curCs.slice(0,4)}`;$('dvs').textContent=`Payday: ${fd(p.pay)} · ${a.length} days · ${+hrs(a).toFixed(2)} hrs`;
   $('dvb').innerHTML=statBar(a)+bdown(a)+`<div class="dh">Shifts</div>`+a.slice().reverse().map(r=>r.id===editId?edBox(r):rowH(r)).join('')+actBox(curCs,sum(a))}
- showDv();
+ showDv();if(routeReady)nav(false);
  if(editId){const r=rows.find(x=>x.id===editId);if(r){$('ed_i').value=r.i==null?'':r.i;$('ed_o').value=r.o==null?'':r.o;$('ed_s').value=r.s;$('ed_f').value=r.f;edT(false)}}
  const rs_=[...S.rt].sort((a,b)=>a.d<b.d?-1:1),cur=rs_.filter(r=>r.d<=td).pop();
  $('rt').innerHTML=rs_.map(r=>`<div class="li"><div class="dt"><b>${md(r.d)}</b><small>${r.d.slice(0,4)}</small></div><div class="nm">₱${r.r} per hour<small style="display:block">Effective from ${fd(r.d)}</small></div>${r===cur?'<span class="tg sp">Current</span>':''}<button class="x" onclick="delRate('${r.d}')" aria-label="Delete">✕</button></div>`).join('');
@@ -336,7 +336,8 @@ function render(){renderCl();$('bkd').textContent=S.bk?'Last backup: '+fd(S.bk):
  $('hl').innerHTML=[...S.hol].sort((a,b)=>a.d<b.d?-1:1).map(x=>`<div class="li${x.d<td?' past':''}"><div class="dt"><b>${md(x.d)}</b><small>${x.d.slice(0,4)}</small></div><div class="nm">${esc(x.n)}<small style="display:block">${wd(x.d)}</small></div><span class="tg ${x.t==='Regular'?'rg':'sp'}">${x.t}</span><button class="x" onclick="delHol('${x.d}')" aria-label="Delete">✕</button></div>`).join('')||'<small>No holidays yet.</small>';
  [['sp',S.sp*100],['rp',S.rp*100],['rsd',S.rs*100],['oth',S.ot*100],['b',S.b],['p1',S.p1],['p2',S.p2]].forEach(a=>{if(document.activeElement!==$(a[0]))$(a[0]).value=+a[1].toFixed(2)});
 }
-function draft(){const d=$('fd').value,i=$('fi').value,o=$('fo').value;const both=i!==''&&o!=='';
+function saveDraft(){try{const o={};['fd','fi','fo','fh','fs','ff'].forEach(k=>o[k]=$(k).value);sessionStorage.setItem('mcd_draft',JSON.stringify(o))}catch(e){}}
+function draft(){saveDraft();const d=$('fd').value,i=$('fi').value,o=$('fo').value;const both=i!==''&&o!=='';
  $('fh').disabled=both;if(both)$('fh').value=((+o-+i+24)%24);
  if(!d){$('pv').textContent='';return}
  const x=calc({d,i:both?+i:null,o:both?+o:null,h:+$('fh').value||0,f:$('ff').value});
@@ -373,17 +374,35 @@ function actBox(cs,t){const v=(S.act||{})[cs],d=v==null?null:v-t,ok=d!=null&&Mat
  return `<div class="act ${ok?'ok':bad?'bad':''}">${ok?IC.ok:bad?IC.bad:IC.nil}<div class="ac"><label>Actual salary received</label><div class="av"><span>₱</span><input type="number" step="0.01" value="${v??''}" placeholder="0.00" onchange="setAct('${cs}',this.value)"></div>${d==null?'':`<span class="pl">${ok?'Matches your computed pay':(d<0?'Short by ':'Over by ')+M(Math.abs(d))}</span>`}</div></div>`}
 function setAct(cs,v){S.act=S.act||{};if(v!==''&&(!isFinite(+v)||+v<0||+v>9999999999)){render();return toast('Invalid amount','Enter a number of 0 or more.','err')}if(v==='')delete S.act[cs];else S.act[cs]=+(+v).toFixed(2);save();render();toast(v===''?'Actual salary cleared':'Actual salary saved','Compared with your computed pay')}
 function showDv(){const d=$('dv'),on=!!curCs;d.classList.toggle('on',on);d.setAttribute('aria-hidden',on?'false':'true');clearTimeout(dvT);if(!on)dvT=setTimeout(()=>{if(!curCs)$('dvb').innerHTML=''},340)}
-function openCo(cs){curCs=cs;editId=null;render();$('dv').scrollTop=0}
-function closeCo(){curCs=null;editId=null;showDv()}
+/* ---- navigation: tabs + cut-off detail are real history entries (#add, #cutoffs, #cutoffs/2026-12-01, #settings, #checklist) ---- */
+const TN={1:'add',2:'cutoffs',3:'settings',4:'checklist'},TI={add:1,cutoffs:2,settings:3,checklist:4};
+let curTab=1,routeReady=false,popWait=null,modalPop=null;
+const routeHash=()=>'#'+TN[curTab]+(curCs?'/'+curCs:'');
+function parseRoute(){let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch(e){}const a=h.split('/'),n=TI[a[0]]||null;return{n,cs:n===2&&/^\d{4}-\d{2}-\d{2}$/.test(a[1]||'')?a[1]:null}}
+function nav(push,d){const h=routeHash();if(location.hash===h)return;try{history[push?'pushState':'replaceState']({r:1,d:d?1:0},'',h)}catch(e){}}
+function showTab(n){curTab=n;document.querySelectorAll('.sec').forEach((e,i)=>e.classList.toggle('on',i+1===n));document.querySelectorAll('#tb button').forEach(e=>e.classList.toggle('on',+e.dataset.t===n));try{localStorage.setItem('mcd_last_tab',n)}catch(e){}}
+function applyRoute(){const r=parseRoute();if(r.n)showTab(r.n);curCs=r.cs;editId=null;render();if(!curCs)scrollTo(0,0)}
+function initRoute(){let r=parseRoute(),n=r.n;if(!n){try{n=+localStorage.getItem('mcd_last_tab')||1}catch(e){n=1}if(!TN[n])n=1}curTab=n;curCs=n===2?r.cs:null;showTab(n);routeReady=true;try{history.replaceState({r:1,d:0},'',routeHash())}catch(e){}}
+function openCo(cs){curCs=cs;editId=null;if(curTab!==2)showTab(2);nav(true,true);render();$('dv').scrollTop=0}
+function closeCo(){if(!curCs)return;if(routeReady&&history.state&&history.state.d){history.back();return}curCs=null;editId=null;showDv();if(routeReady)nav(false)}
+window.addEventListener('popstate',()=>{
+ if(popWait){const f=popWait;popWait=null;f();return}
+ if(modalPop){modalPop();return}
+ if(history.state&&history.state.m){history.back();return}
+ if(!routeReady||!ready)return;applyRoute()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&curCs&&!$('mo').classList.contains('on'))closeCo()});
 const bdown=a=>{const b=a.reduce((s,r)=>s+r.base,0),pm=a.reduce((s,r)=>s+r.prem,0),o=a.reduce((s,r)=>s+(r.otp||0),0);return `<div class="card bd"><div class="bl"><span>Basic pay (${+hrs(a).toFixed(2)} hrs)</span><b>${M(b)}</b></div>${pm?`<div class="bl"><span>Holiday premium</span><b>${M(pm)}</b></div>`:''}${o?`<div class="bl"><span>Holiday overtime</span><b>${M(o)}</b></div>`:''}<div class="bl tot"><span>Total computed</span><b>${M(b+pm+o)}</b></div></div>`};
-function tab(n){document.querySelectorAll('.sec').forEach((e,i)=>e.classList.toggle('on',i+1===n));document.querySelectorAll('#tb button').forEach(e=>e.classList.toggle('on',+e.dataset.t===n));if(curCs)closeCo();scrollTo(0,0)}
+function tab(n){if(n===curTab&&!curCs){scrollTo(0,0);return}if(curCs){curCs=null;editId=null;showDv()}showTab(n);if(routeReady)nav(true);scrollTo(0,0)}
 async function quick(s,i,o){const d=$('fd').value;if(!d)return toast('Pick a date first.','','err');if(S.sh.some(a=>a.d===d)&&!await ask('Already logged',`You already have a shift on ${fd(d)}. Add another one?`,'Add anyway',false))return;const q={id:Date.now(),d,i,o,h:0,s,f:''};S.sh.push(q);save();shiftToast(q);
  const n=new Date(d+'T00:00:00');n.setDate(n.getDate()+1);$('fd').value=`${n.getFullYear()}-${P2(n.getMonth()+1)}-${P2(n.getDate())}`;draft();render()}
 const today=()=>{const t=new Date();return `${t.getFullYear()}-${P2(t.getMonth()+1)}-${P2(t.getDate())}`};
 const wi=c=>sv(`<circle cx="12" cy="12" r="11" fill="${c}" stroke="none"/><path d="M12 7v6M12 17h.01" stroke="#fff"/>`);
 function ask(t,m,ok,danger=true){return new Promise(res=>{const o=$('mo'),k=$('mk'),c=$('mc');$('mi').innerHTML=wi(danger?'#d64545':'#e59a00');$('mt').textContent=t;$('mm').textContent=m;k.textContent=ok;k.className=danger?'dg':'';o.classList.add('on');
- const done=v=>{o.classList.remove('on');k.onclick=c.onclick=o.onclick=null;res(v)};k.onclick=()=>done(true);c.onclick=()=>done(false);o.onclick=e=>{if(e.target===o)done(false)}})}
+ let fin=false;try{history.pushState({m:1},'',location.href)}catch(e){}
+ const shut=()=>{fin=true;o.classList.remove('on');k.onclick=c.onclick=o.onclick=null;modalPop=null};
+ const done=v=>{if(fin)return;shut();popWait=()=>res(v);history.back();setTimeout(()=>{if(popWait){popWait=null;res(v)}},400)};
+ modalPop=()=>{if(fin)return;shut();res(false)};
+ k.onclick=()=>done(true);c.onclick=()=>done(false);o.onclick=e=>{if(e.target===o)done(false)}})}
 let tt;function toast(t,s,k){const e=$('toast');e.className=k==='err'?'err':'';e.innerHTML=(k==='err'?IC.bad:IC.ok)+`<div><b>${esc(t)}</b><small>${esc(s||'')}</small></div>`;void e.offsetWidth;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2800)}
 function shiftToast(x){toast('Shift added',`${x.s?x.s+' · ':''}${wd(x.d)} ${md(x.d)} · ${M(calc(x).tot)}`)}
 function mark(){S.bk=today();save();render()}
@@ -423,7 +442,8 @@ S=EMPTY();
 const opts='<option value="">-</option>'+Array.from({length:24},(_,h)=>`<option value="${h}">${hl(h)}</option>`).join('');
 $('fi').innerHTML=$('fo').innerHTML=opts;
 const t0=new Date();$('fd').value=`${t0.getFullYear()}-${P2(t0.getMonth()+1)}-${P2(t0.getDate())}`;
-['fd','fi','fo','fh','ff'].forEach(id=>$(id).addEventListener('input',draft));
+try{const d=JSON.parse(sessionStorage.getItem('mcd_draft')||'null');if(d)Object.keys(d).forEach(k=>{if($(k)&&typeof d[k]==='string')$(k).value=d[k]})}catch(e){}
+['fd','fi','fo','fh','ff'].forEach(id=>$(id).addEventListener('input',draft));$('fs').addEventListener('change',draft);
 $('fi').addEventListener('input',()=>{const v=$('fi').value;if($('fs').value!=='Dishwasher'){$('fs').value=v==='16'?'Preclose Lobby':v==='17'?'Closing Lobby':$('fs').value}});
 draft();render();
 if('serviceWorker' in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -532,7 +552,7 @@ async function startSession(user){
     if(go){const n=mergeLegacy(L);rev++;await run(syncAll);archiveLegacy();note=['Data merged',`${n.sh} new shifts, ${n.cl} checklist items and ${n.rt+n.hol+n.act} other entries were added`]}
    }else if(L)archiveLegacy();
   }
-  syncedRev=rev;ready=true;failN=0;errShown=false;editId=null;curCs=null;hideAll();$('acm').textContent='Signed in as '+uemail;setSync(navigator.onLine===false?'of':'ok');render();subscribe();if(note)toast(note[0],note[1])
+  syncedRev=rev;ready=true;failN=0;errShown=false;editId=null;curCs=null;hideAll();initRoute();$('acm').textContent='Signed in as '+uemail;setSync(navigator.onLine===false?'of':'ok');render();subscribe();if(note)toast(note[0],note[1])
  }catch(e){ready=false;showBoot('Couldn’t load your data: '+friendly(e)+'. Your data is safe.',true);$('bootr').textContent='Try again';$('bootr').onclick=()=>startSession(user);uid=null}finally{starting=false}}
 async function signOut(){if(!ready)return;
  if(rev!==syncedRev){const ok=await doFlush();if(!ok&&!await ask('Unsaved changes','Some changes haven’t reached the cloud yet. Signing out now will lose them.','Sign out anyway'))return}
@@ -540,7 +560,7 @@ async function signOut(){if(!ready)return;
  const b=$('sob');b.disabled=true;b.textContent='Signing out…';
  try{const{error}=await sb.auth.signOut();if(error)throw error}catch(e){b.disabled=false;b.textContent='Sign out';return toast('Couldn’t sign out',friendly(e),'err')}
  b.disabled=false;b.textContent='Sign out'}
-function clearSession(){unsubscribe();clearTimeout(flushT);clearTimeout(retryT);clearTimeout(pullT);ready=false;uid=null;uemail='';rev=syncedRev=0;S=EMPTY();resetSnap();editId=null;curCs=null;showDv();tab(1);render();$('hs').hidden=true}
+function clearSession(){unsubscribe();clearTimeout(flushT);clearTimeout(retryT);clearTimeout(pullT);ready=false;uid=null;uemail='';rev=syncedRev=0;S=EMPTY();resetSnap();editId=null;curCs=null;showDv();showTab(1);routeReady=false;try{history.replaceState({r:1,d:0},'',location.pathname+location.search);sessionStorage.removeItem('mcd_draft')}catch(e){}scrollTo(0,0);render();$('hs').hidden=true}
 
 /* ---------- auth UI ---------- */
 function resetEyes(){document.querySelectorAll('.au-eye').forEach(b=>{const i=$(b.dataset.for);if(i)i.type='password';b.classList.remove('on');b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','Show password')})}
