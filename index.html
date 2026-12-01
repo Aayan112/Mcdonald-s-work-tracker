@@ -190,7 +190,7 @@ details.co{background:none;border:0;padding:0;margin-bottom:12px}
   <div class="g" style="align-items:end;margin-top:8px"><div><label style="margin:0 0 2px">Type</label><select id="nht"><option>Special</option><option>Regular</option></select></div><button onclick="addHol()">Add holiday</button></div></div>
  <small style="margin-top:8px">Source: Proclamation No. 1006 (2026) and No. 1447 (ASEAN Summit, NCR only, Nov 16–18). Add 2027 or newly declared holidays here.</small></details>
 
-<div class="card st danger"><h3>Reset</h3><p class="hint">Erases all shifts and settings and returns to the starter data. Download a backup first.</p><button class="c" onclick="resetAll()">Reset everything</button></div>
+<div class="card st danger"><h3>Reset</h3><p class="hint">Erases all shifts, checklist items and settings. Only the default hourly rates and holidays are kept. Download a backup first.</p><button class="c" onclick="resetAll()">Reset everything</button></div>
 </div>
 <div class="sec" id="t4"><h2>Checklist</h2>
 <div class="card">
@@ -239,6 +239,7 @@ function seed(){let n=0;const L=[[8,16,6],[8,17,7],[8,21,6,'','N'],[8,22,6],[8,2
  rt:[{d:'2026-08-01',r:86.875},{d:'2026-09-26',r:94.375}],
  hol:[['2026-08-21','Ninoy Aquino Day','Special'],['2026-08-31','National Heroes Day','Regular'],['2026-11-01','All Saints’ Day','Special'],['2026-11-02','All Souls’ Day','Special'],['2026-11-16','ASEAN Summit (NCR)','Special'],['2026-11-17','ASEAN Summit (NCR)','Special'],['2026-11-18','ASEAN Summit (NCR)','Special'],['2026-11-30','Bonifacio Day','Regular'],['2026-12-08','Immaculate Conception','Special'],['2026-12-24','Christmas Eve','Special'],['2026-12-25','Christmas Day','Regular'],['2026-12-30','Rizal Day','Regular'],['2026-12-31','Last Day of the Year','Special']].map(a=>({d:a[0],n:a[1],t:a[2]})),
  sh:L.map(a=>({id:++n,d:`2026-${P2(a[0])}-${P2(a[1])}`,h:a[2]??6,s:a[3]||'',f:a[4]||'',i:a[5]??null,o:a[6]??null}))}}
+const starter=()=>{const d=seed();return{...EMPTY(),rt:d.rt,hol:d.hol}};
 const EMPTY=()=>({act:{},cl:[],clv:1,sp:.3,rp:1,rs:.5,ot:.3,asean:1,b:8,p1:19,p2:4,rt:[],hol:[],sh:[]});
 function save(){rev++;scheduleFlush()}
 const exf=t=>t==='R'?S.rp:t==='SR'?S.rs:t==='S'?S.sp:0;
@@ -370,7 +371,7 @@ async function delRate(d){if(S.rt.length<2)return toast('Keep at least one rate'
 function addHol(){const d=$('nhd').value,n=$('nhn').value.trim().slice(0,120);if(!d||!n)return toast('Enter a date and a name.','','err');S.hol=S.hol.filter(x=>!(x.d===d&&x.n===n));S.hol.push({d,n,t:$('nht').value});save();toast('Holiday added',`${n} · ${fd(d)} (${$('nht').value})`);$('nhd').value=$('nhn').value='';render()}
 async function delHol(d){const x=S.hol.find(a=>a.d===d);if(!x||!await ask('Delete this holiday?',`${x.n} (${fd(d)}) will be removed. Holiday pay on that date will no longer be added.`,'Delete'))return;S.hol=S.hol.filter(a=>a.d!==d);save();render();toast('Holiday deleted',x.n+' was removed from the calendar')}
 function cfg(k,v){if(!isFinite(v))return;if((k==='p1'||k==='p2')&&(!Number.isInteger(v)||v<1||v>31)){render();return toast('Invalid day','Enter a day from 1 to 31.','err')}if(k==='b'&&(v<0||v>24)){render();return toast('Invalid hours','Enter a value from 0 to 24.','err')}if(k!=='b'&&v<0){render();return toast('Invalid value','Enter 0 or more.','err')}S[k]=(k==='p1'||k==='p2')?v:+v.toFixed(k==='b'?2:4);save();render();toast('Setting saved','Pay and totals were recalculated')}
-async function resetAll(){if(!await ask('Reset everything?','All shifts, settings and checklist items will be erased and replaced with the starter data.','Reset'))return;S=seed();save();render();toast('Everything was reset','Starter data restored')}
+async function resetAll(){if(!await ask('Reset everything?','All shifts, settings and checklist items will be erased. Only the default hourly rates and holidays are kept.','Reset'))return;S=starter();editId=null;curCs=null;save();render();toast('Everything was reset','Default rates and holidays were kept')}
 S=EMPTY();
 const opts='<option value="">-</option>'+Array.from({length:24},(_,h)=>`<option value="${h}">${hl(h)}</option>`).join('');
 $('fi').innerHTML=$('fo').innerHTML=opts;
@@ -474,7 +475,7 @@ async function startSession(user){
  try{
   const r=await fetchAll(),L=readLegacy();let note=null;
   if(!r.has){ // first sign-in: upload this device's data (or starter data)
-   S=L||seed();clean(S);resetSnap();rev++;showBoot(L?'Moving your saved data to the cloud…':'Setting up your account…');
+   S=L||starter();clean(S);resetSnap();rev++;showBoot(L?'Moving your saved data to the cloud…':'Setting up your account…');
    await run(syncAll);if(L){archiveLegacy();note=['Data migrated',`${S.sh.length} shifts and your settings are now in the cloud`]}
   }else{
    S=r.S;rebuildSnap();

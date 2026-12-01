@@ -47,7 +47,7 @@ Duplicate protection:
 
 If you have several devices with old data, sign in on the one with the most complete data first, then the others (they will offer to merge).
 
-New accounts with no local data start with the same starter data the original app used. To start blank instead, in `index.html` change `S=L||seed();` to `S=L||EMPTY();`.
+New accounts with no local data start empty (no shifts, cut-offs, checklist items or actual-salary entries) but come with the default hourly rates and Philippine holiday calendar. Users can add their own data or restore a backup file from Settings > Backup.
 
 ## 7. Cross-device sync
 Sign in with the same email/password on another device. Changes save about half a second after you make them and appear on your other devices automatically through Supabase Realtime. The app also re-checks when you return to it and once a minute as a fallback. The pill in the header shows Synced / Saving… / Not saved / Offline.
