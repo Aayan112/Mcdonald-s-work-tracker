@@ -1,4 +1,4 @@
-const CACHE='work-tracker-v4';
+const CACHE='work-tracker-v5';
 const ASSETS=['./','./index.html','./config.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./maskable-512.png','./apple-touch-icon.png','./auth-calendar.png','./auth-cap.png'];
 const CDN='https://cdn.jsdelivr.net';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.all(ASSETS.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
